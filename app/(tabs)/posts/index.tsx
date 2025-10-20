@@ -1,7 +1,11 @@
+import { getArticles } from "@/apis/articles.api";
+import { getArticlesCategory } from "@/apis/articlesCategory.api";
 import { Ionicons } from "@expo/vector-icons";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   StyleSheet,
@@ -72,13 +76,68 @@ const PostCard: React.FC<PostCardProps> = ({ item }) => {
 };
 
 export default function PostsScreen() {
+  const {
+    data: rawArticles,
+    isLoading: articlesLoading,
+    isError: articlesError,
+    error: articlesErrorObj,
+  } = useQuery({
+    queryKey: ["articles"],
+    queryFn: getArticles,
+  });
+
+  // chuẩn hoá articles thành mảng
+  const articles = React.useMemo(() => {
+    if (!rawArticles) return [];
+    if (Array.isArray(rawArticles)) return rawArticles;
+    if (Array.isArray(rawArticles.data)) return rawArticles.data;
+    if (Array.isArray(rawArticles.items)) return rawArticles.items;
+    return [];
+  }, [rawArticles]);
+
+  const categoryArticles = useQuery({
+    queryKey: ["articlesCategory"],
+    queryFn: getArticlesCategory,
+  });
+
+  const categories = React.useMemo(() => {
+    const d = categoryArticles.data;
+    if (!d) return [];
+    if (Array.isArray(d)) return d;
+    if (Array.isArray(d.data)) return d.data;
+    if (Array.isArray(d.items)) return d.items;
+    return [];
+  }, [categoryArticles.data]);
+
+  if (articlesLoading) {
+    return (
+      <View style={[styles.container, { justifyContent: "center" }]}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  if (articlesError) {
+    return (
+      <View style={[styles.container, { justifyContent: "center" }]}>
+        <Text>Error fetching articles</Text>
+        <Text>{String((articlesErrorObj as any)?.message ?? articlesErrorObj)}</Text>
+      </View>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
-        data={POSTS}
+        data={articles}
         renderItem={({ item }) => <PostCard item={item} />}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
         contentContainerStyle={{ padding: 10 }}
+        ListEmptyComponent={
+          <View style={{ padding: 20, alignItems: "center" }}>
+            <Text>Không có bài viết</Text>
+          </View>
+        }
       />
     </SafeAreaView>
   );
